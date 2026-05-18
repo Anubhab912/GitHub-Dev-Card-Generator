@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub Dev Card Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #21262d;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-dim: #1f6feb22;
+      --success: #3fb950;
+      --danger: #f85149;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 3rem 1.5rem 4rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    header h1 {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    header h1 span { color: var(--accent); }
+
+    header p {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      max-width: 540px;
+      width: 100%;
+      margin-bottom: 2rem;
+    }
+
+    .search-box input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      font-size: 15px;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-box input::placeholder { color: var(--text-muted); }
+    .search-box input:focus { border-color: var(--accent); }
+
+    .search-box button {
+      background: var(--accent);
+      color: #0d1117;
+      border: none;
+      border-radius: var(--radius);
+      padding: 12px 24px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .search-box button:hover { opacity: 0.85; transform: translateY(-1px); }
+    .search-box button:active { transform: scale(0.97); }
+    .search-box button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .content { max-width: 540px; width: 100%; }
+
+    .error-box {
+      background: #f8514922;
+      border: 1px solid var(--danger);
+      color: #ff7b72;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      margin-bottom: 1.5rem;
+      display: none;
+    }
+
+    /* Skeleton */
+    .skeleton {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      display: none;
+      margin-bottom: 1rem;
+    }
+
+    .skel-row { display: flex; gap: 14px; align-items: center; margin-bottom: 1.25rem; }
+    .skel-avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--surface2); flex-shrink: 0; animation: shimmer 1.4s ease-in-out infinite; }
+    .skel-lines { flex: 1; }
+    .skel-line { height: 12px; background: var(--surface2); border-radius: 6px; margin-bottom: 8px; animation: shimmer 1.4s ease-in-out infinite; }
+
+    @keyframes shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .loading-label {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    /* Dev Card */
+    .card-wrap {
+      display: none;
+      animation: fadeUp 0.4s ease;
+      margin-bottom: 1.5rem;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .dev-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .avatar {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .avatar-fallback {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: var(--accent-dim);
+      color: var(--accent);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .meta-name { font-size: 18px; font-weight: 600; color: var(--text); }
+    .meta-handle { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+    .meta-loc { font-size: 12px; color: var(--text-muted); margin-top: 5px; }
+
+    .card-body { padding: 0 1.5rem 1rem; }
+
+    .vibe {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.65;
+      font-style: italic;
+      padding: 11px 14px;
+      background: var(--surface2);
+      border-radius: 8px;
+      border-left: 3px solid var(--accent);
+      margin-bottom: 1rem;
+    }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1rem; }
+
+    .badge {
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .badge-theme { background: var(--accent); color: #0d1117; font-weight: 600; }
+    .badge-skill { background: var(--accent-dim); color: var(--accent); border: 1px solid #1f6feb44; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 1rem; }
+
+    .stat {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-num { font-size: 20px; font-weight: 600; color: var(--accent); }
+    .stat-lbl { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+    .repos-label {
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .repo {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .repo-name { font-size: 13px; font-weight: 500; color: var(--text); }
+    .repo-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+    .repo-meta { text-align: right; flex-shrink: 0; }
+    .repo-lang { font-size: 11px; color: var(--text-muted); }
+    .repo-stars { font-size: 11px; color: var(--accent); margin-top: 2px; }
+
+    .card-footer {
+      padding: 1rem 1.5rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .fun-fact { font-size: 12px; color: var(--text-muted); flex: 1; }
+    .fun-fact strong { color: var(--text-muted); font-weight: 500; }
+
+    .btn-share {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-share:hover { background: var(--border); }
+
+    .btn-open {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-open:hover { background: var(--accent-dim); }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 0.75rem;
+    }
+
+    footer {
+      margin-top: 3rem;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>GitHub <span>Dev Card</span> Generator</h1>
+  <p>Enter any public GitHub username to generate an AI-powered developer profile card</p>
+</header>
+
+<div class="search-box">
+  <input type="text" id="usernameInput" placeholder="e.g. torvalds, gaearon, sindresorhus" autocomplete="off" />
+  <button id="generateBtn" onclick="generate()">✨ Generate</button>
+</div>
+
+<div class="content">
+  <div class="error-box" id="errorBox"></div>
+  <p class="loading-label" id="loadingLabel">Fetching GitHub profile...</p>
+  <div class="skeleton" id="skeleton">
+    <div class="skel-row">
+      <div class="skel-avatar"></div>
+      <div class="skel-lines">
+        <div class="skel-line" style="width:55%;"></div>
+        <div class="skel-line" style="width:30%;height:10px;"></div>
+      </div>
+    </div>
+    <div class="skel-line" style="width:95%;margin-bottom:8px;"></div>
+    <div class="skel-line" style="width:80%;margin-bottom:8px;"></div>
+    <div class="skel-line" style="width:60%;"></div>
+  </div>
+
+  <div class="card-wrap" id="cardWrap">
+    <div class="dev-card" id="devCard"></div>
+    <div class="action-row" id="actionRow"></div>
+  </div>
+</div>
+
+<footer>
+  Powered by <a href="https://github.com" target="_blank">GitHub API</a> · <a href="https://aistudio.google.com" target="_blank">Gemini 2.5 Flash</a> · <a href="https://cloud.google.com/run" target="_blank">Google Cloud Run</a>
+</footer>
+
+<script>
+  const BACKEND_URL = "";
+  let lastUsername = "";
+
+  const loadingSteps = [
+    "Fetching GitHub profile...",
+    "Loading repositories...",
+    "Analyzing your dev DNA with AI...",
+    "Crafting your card...",
+  ];
+  let stepIdx = 0, stepTimer = null;
+
+  function startLoadingSteps() {
+    stepIdx = 0;
+    document.getElementById('loadingLabel').textContent = loadingSteps[0];
+    stepTimer = setInterval(() => {
+      stepIdx = Math.min(stepIdx + 1, loadingSteps.length - 1);
+      document.getElementById('loadingLabel').textContent = loadingSteps[stepIdx];
+    }, 2500);
+  }
+
+  function stopLoadingSteps() { clearInterval(stepTimer); }
+
+  function formatNum(n) {
+    if (n >= 1000) return (n / 1000).toFixed(1) + "k";
+    return n.toString();
+  }
+
+  function themeLabel(t) {
+    const m = { hacker: "🔧 Hacker", builder: "🏗️ Builder", researcher: "🔬 Researcher", designer: "🎨 Designer", "open-source-hero": "🌟 Open Source Hero" };
+    return m[t] || t;
+  }
+
+  function buildCard(profile, analysis) {
+    const name = profile.name || profile.login;
+    const initials = name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
+
+    const skillBadges = (analysis.top_skills || []).map(s =>
+      `<span class="badge badge-skill">${s}</span>`
+    ).join("");
+
+    const repos = (profile.top_repos || []).slice(0, 3).map(r => `
+      <div class="repo">
+        <div style="min-width:0;flex:1;">
+          <div class="repo-name">📦 ${r.name}</div>
+          ${r.description ? `<div class="repo-desc">${r.description}</div>` : ""}
+        </div>
+        <div class="repo-meta">
+          ${r.language ? `<div class="repo-lang">${r.language}</div>` : ""}
+          ${r.stars > 0 ? `<div class="repo-stars">★ ${formatNum(r.stars)}</div>` : ""}
+        </div>
+      </div>
+    `).join("");
+
+    return `
+      <div class="card-header">
+        <img class="avatar" id="avatarImg" src="${profile.avatar_url}" alt="${name}"
+          onerror="document.getElementById('avatarImg').style.display='none';document.getElementById('avatarFb').style.display='flex';" />
+        <div class="avatar-fallback" id="avatarFb">${initials}</div>
+        <div>
+          <div class="meta-name">${name}</div>
+          <div class="meta-handle">@${profile.login}</div>
+          ${profile.location ? `<div class="meta-loc">📍 ${profile.location}</div>` : ""}
+        </div>
+      </div>
+      <div class="card-body">
+        ${analysis.developer_vibe ? `<div class="vibe">${analysis.developer_vibe}</div>` : ""}
+        <div class="badges">
+          <span class="badge badge-theme">${themeLabel(analysis.card_theme)}</span>
+          ${skillBadges}
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-num">${formatNum(profile.public_repos)}</div><div class="stat-lbl">Repos</div></div>
+          <div class="stat"><div class="stat-num">${formatNum(profile.followers)}</div><div class="stat-lbl">Followers</div></div>
+          <div class="stat"><div class="stat-num">${formatNum(profile.following)}</div><div class="stat-lbl">Following</div></div>
+        </div>
+        ${repos ? `<div class="repos-label">Top Repositories</div>${repos}` : ""}
+      </div>
+      <div class="card-footer">
+        <div class="fun-fact"><strong>💡 Fun fact:</strong> ${analysis.fun_fact || ""}</div>
+        <button class="btn-share" onclick="copyLink()">🔗 Copy link</button>
+      </div>
+    `;
+  }
+
+  async function generate() {
+    const username = document.getElementById("usernameInput").value.trim();
+    if (!username) return;
+    lastUsername = username;
+
+    const btn = document.getElementById("generateBtn");
+    const errorBox = document.getElementById("errorBox");
+    const skeleton = document.getElementById("skeleton");
+    const loadingLabel = document.getElementById("loadingLabel");
+    const cardWrap = document.getElementById("cardWrap");
+    const devCard = document.getElementById("devCard");
+    const actionRow = document.getElementById("actionRow");
+
+    btn.disabled = true;
+    errorBox.style.display = "none";
+    cardWrap.style.display = "none";
+    skeleton.style.display = "block";
+    loadingLabel.style.display = "block";
+    startLoadingSteps();
+
+    try {
+      // Step 1: Fetch GitHub user
+      const ghRes = await fetch(`https://api.github.com/users/${username}`);
+      if (!ghRes.ok) throw new Error(ghRes.status === 404 ? `No GitHub user found for "${username}"` : "GitHub API error. Try again.");
+      const ghUser = await ghRes.json();
+
+      // Step 2: Fetch repos
+      const reposRes = await fetch(`https://api.github.com/users/${username}/repos?sort=stars&per_page=6`);
+      const repos = reposRes.ok ? await reposRes.json() : [];
+
+      const langCounts = {};
+      repos.forEach(r => { if (r.language) langCounts[r.language] = (langCounts[r.language] || 0) + 1; });
+      const topLangs = Object.entries(langCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([l]) => l);
+
+      const profile = {
+        login: ghUser.login,
+        name: ghUser.name || ghUser.login,
+        bio: ghUser.bio || "",
+        location: ghUser.location || "",
+        avatar_url: ghUser.avatar_url,
+        public_repos: ghUser.public_repos,
+        followers: ghUser.followers,
+        following: ghUser.following,
+        top_languages: topLangs,
+        top_repos: repos.slice(0, 6).map(r => ({
+          name: r.name,
+          description: r.description,
+          stars: r.stargazers_count,
+          language: r.language
+        }))
+      };
+
+      // Step 3: Call backend (ADK agent) — or fallback to direct Gemini / local analysis
+      let analysis;
+      try {
+        const backendRes = await fetch(`${BACKEND_URL}/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username }),
+          signal: AbortSignal.timeout(30000)
+        });
+        if (backendRes.ok) {
+          const backendData = await backendRes.json();
+          // Try to parse analysis from message if possible
+          const msgMatch = backendData.message && backendData.message.match(/\{[\s\S]*\}/);
+          if (msgMatch) {
+            try { analysis = JSON.parse(msgMatch[0]); } catch {}
+          }
+        }
+      } catch {
+        // Backend not available, continue to fallback
+      }
+
+      // Fallback: derive analysis from GitHub data
+      if (!analysis || !analysis.developer_vibe) {
+        analysis = {
+          developer_vibe: ghUser.bio || `A passionate developer with ${ghUser.public_repos} public repositories.`,
+          top_skills: topLangs.slice(0, 3).length ? topLangs.slice(0, 3) : ["Software Engineering", "Open Source", "Code"],
+          fun_fact: `Has starred their way through GitHub with ${ghUser.followers} followers watching their ${ghUser.public_repos} repos.`,
+          card_theme: ghUser.public_repos > 100 ? "open-source-hero" : ghUser.followers > 500 ? "hacker" : "builder"
+        };
+      }
+
+      stopLoadingSteps();
+      skeleton.style.display = "none";
+      loadingLabel.style.display = "none";
+      devCard.innerHTML = buildCard(profile, analysis);
+      cardWrap.style.display = "block";
+      actionRow.innerHTML = `<a class="btn-open" href="https://github.com/${username}" target="_blank">View on GitHub ↗</a>`;
+
+    } catch (err) {
+      stopLoadingSteps();
+      skeleton.style.display = "none";
+      loadingLabel.style.display = "none";
+      errorBox.style.display = "block";
+      errorBox.textContent = err.message || "Something went wrong. Please try again.";
+    }
+
+    btn.disabled = false;
+  }
+
+  function copyLink() {
+    const url = `https://github.com/${lastUsername}`;
+    navigator.clipboard.writeText(url).then(() => {
+      const btns = document.querySelectorAll(".btn-share");
+      btns.forEach(b => {
+        const orig = b.textContent;
+        b.textContent = "✅ Copied!";
+        setTimeout(() => { b.textContent = orig; }, 1800);
+      });
+    });
+  }
+
+  document.getElementById("usernameInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") generate();
+  });
+</script>
+</body>
+</html>
